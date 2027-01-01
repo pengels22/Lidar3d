@@ -1,0 +1,37 @@
+# Reference only: runtime chip and PWM mapping must be confirmed through doctor.
+[board]
+model = "Radxa ROCK 3C V1.4"
+logic_voltage = 3.3
+motor_voltage = 5.0
+
+[header]
+encoder_supply = 1
+common_ground = 6
+pwma = 7
+ain1 = 11
+ain2 = 13
+stby = 15
+encoder_a = 16
+encoder_b = 18
+
+[gpio_bank3]
+ain1 = 1
+ain2 = 2
+stby = 8
+encoder_a = 9
+encoder_b = 10
+# Physical pin 7 is PWM14_M0, NOT sysfs pwmchip14 by assumption.
+
+[lidar]
+model = "TG30/4ROS"
+port = "/dev/rov/lidar"
+baud = 512000
+start_hex = "a560"
+stop_hex = "a565"
+
+[calibration]
+# No values invented. Set only after hardware measurement.
+# counts_per_output_revolution = ...
+# home_pin = ...
+# min_angle_deg = ...
+# max_angle_deg = ...
