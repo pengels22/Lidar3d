@@ -60,3 +60,14 @@
 6. Doorway-linked floor plan generation and dimensional export.
 
 Hardware schematic and wiring guide govern electrical details. [AGENTS.md](../AGENTS.md) governs the hardware-first implementation. Rev A does not imply physical validation.
+
+## System status indicator
+
+The Mac UI shows a single System OK / Fault indicator. Fault is triggered
+when the measured 5 V rail is below 4.5 V or the LiDAR reports any error.
+Show the reason and measured voltage in the detail view. Missing or invalid
+telemetry is displayed as Fault with an unavailable-data reason so stale
+values cannot imply OK. Clear the indicator once valid readings are healthy.
+This indicator reports status and does not itself command motor shutdown.
+The status evaluator is in `lidar3d/status.py`. LiDAR error decoding and live
+UI/telemetry integration remain to be implemented against the actual device.
