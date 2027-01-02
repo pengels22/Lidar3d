@@ -6,12 +6,13 @@ import subprocess
 import time
 from . import __version__
 from .lidar import PORT, capture
-from .hardware import EncoderInput, MotorOutput, bounded_jog
+from .hardware import EncoderInput, MotorOutput, HomeInput, ScanIndicator, bounded_jog
+from .power import ADS1115
 
 
 def doctor():
     print("LiDAR3D", __version__, "(read-only diagnostics)")
-    for cmd in (["uname", "-a"], ["lsusb"], ["gpiodetect"], ["gpioinfo"]):
+    for cmd in (["uname", "-a"], ["lsusb"], ["gpiodetect"], ["gpioinfo"], ["i2cdetect", "-l"]):
         try:
             subprocess.run(cmd, check=False, timeout=5)
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
@@ -32,6 +33,16 @@ def main(argv=None):
     enc = sub.add_parser("encoder-test", help="hand-rotate unpowered motor")
     enc.add_argument("--chip", required=True)
     enc.add_argument("--seconds", type=float, default=10)
+    home = sub.add_parser("home-test", help="read home contact with motor power disconnected")
+    home.add_argument("--chip", required=True)
+    home.add_argument("--seconds", type=float, default=10)
+    led = sub.add_parser("led-test", help="illuminate scanning LED only")
+    led.add_argument("--chip", required=True)
+    led.add_argument("--seconds", type=float, default=1)
+    adc = sub.add_parser("power-test", help="read commissioned ADS1115 (no motor motion)")
+    adc.add_argument("--bus", type=int, required=True, help="verified Linux I2C bus number")
+    adc.add_argument("--samples", type=int, default=5)
+    adc.add_argument("--commissioned", action="store_true", help="confirm ADC input protection and power sequencing")
     jog = sub.add_parser("jog", help="operator-supervised bounded motor jog")
     jog.add_argument("--chip", required=True)
     jog.add_argument("--pwm-dir", type=Path, required=True)
@@ -62,6 +73,40 @@ def main(argv=None):
                 if encoder.decoder.count != old:
                     print("count", encoder.decoder.count, "invalid", encoder.decoder.invalid)
             print(encoder.decoder)
+    elif args.action == "home-test":
+        if not 0 < args.seconds <= 60:
+            p.error("home-test seconds must be 0-60")
+        with HomeInput(args.chip) as sensor:
+            end = time.monotonic() + args.seconds
+            prior = None
+            while time.monotonic() < end:
+                active = sensor.active()
+                if active != prior:
+                    print("home contact:", "ACTIVE" if active else "OPEN")
+                    prior = active
+                time.sleep(0.02)
+    elif args.action == "led-test":
+        if not 0 < args.seconds <= 5:
+            p.error("LED test limited to 5 seconds")
+        with ScanIndicator(args.chip) as led:
+            led.set(True)
+            time.sleep(args.seconds)
+    elif args.action == "power-test":
+        if not args.commissioned:
+            p.error("confirm input isolation and power sequencing with --commissioned")
+        if args.bus < 0 or not 1 <= args.samples <= 60:
+            p.error("provide a verified I2C bus and 1-60 samples")
+        from smbus import SMBus
+        bus = SMBus(args.bus)
+        try:
+            adc = ADS1115(bus)
+            for i in range(args.samples):
+                reading = adc.read()
+                print(f"battery={reading.battery_v:.3f} V rail={reading.rail_v:.3f} V (uncalibrated)")
+                if i + 1 < args.samples:
+                    time.sleep(1)
+        finally:
+            bus.close()
     elif args.action == "jog":
         if not args.arm:
             p.error("no physical movement without --arm")

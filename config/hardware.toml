@@ -1,26 +1,68 @@
-# Reference only: runtime chip and PWM mapping must be confirmed through doctor.
+# Rev A wiring reference; runtime chip/PWM/I2C mapping requires commissioning.
 [board]
 model = "Radxa ROCK 3C V1.4"
 logic_voltage = 3.3
 motor_voltage = 5.0
+revision = "A"
 
 [header]
 encoder_supply = 1
+i2c_sda = 3
+power_led_positive = 4
+i2c_scl = 5
 common_ground = 6
+power_led_ground = 6
 pwma = 7
+adc_ground = 9
 ain1 = 11
+scan_led = 12
 ain2 = 13
-stby = 15
+scan_led_ground = 14
+home = 15
 encoder_a = 16
 encoder_b = 18
 
 [gpio_bank3]
 ain1 = 1
 ain2 = 2
-stby = 8
+scan_led = 3
+home = 8
 encoder_a = 9
 encoder_b = 10
-# Physical pin 7 is PWM14_M0, NOT sysfs pwmchip14 by assumption.
+# Pin 7 is PWM14_M0; not necessarily sysfs pwmchip14.
+
+[driver]
+stby = "hardwired_3v3"
+boot_pulldown_ohms = 10000
+motor_disconnect_required = true
+
+[home]
+active_low = true
+pullup_ohms = 10000
+
+[adc]
+device = "ADS1115"
+address = 0x48
+supply_v = 3.3
+pga_full_scale_v = 4.096
+battery_channel = 0
+battery_upper_ohms = 47000
+battery_lower_ohms = 6800
+rail_channel = 1
+rail_upper_ohms = 10000
+rail_lower_ohms = 10000
+input_isolation_required = true
+# No battery cutoff or warning voltage is defined before pack selection.
+
+[slip_ring]
+channels = ["USB_VBUS", "USB_D-", "USB_D+", "USB_GND", "HEAD_5V", "HEAD_GND"]
+wire_colors_verified = false
+
+[network]
+mode = "access_point"
+ssid = "LiDAR3D-001"
+scanner_ip = "192.168.73.1"
+# Initial design defaults; AP configuration not deployed.
 
 [lidar]
 model = "TG30/4ROS"
@@ -30,8 +72,5 @@ start_hex = "a560"
 stop_hex = "a565"
 
 [calibration]
-# No values invented. Set only after hardware measurement.
-# counts_per_output_revolution = ...
-# home_pin = ...
-# min_angle_deg = ...
-# max_angle_deg = ...
+target_head_rpm = 1.0
+# counts_per_output_revolution, offsets and turn direction require measurement.

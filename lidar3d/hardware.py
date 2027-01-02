@@ -10,7 +10,7 @@ import time
 from .encoder import Quadrature
 
 # All signals use GPIO bank 3. Header numbers in docs/wiring.md.
-AIN1, AIN2, STBY, ENC_A, ENC_B = 1, 2, 8, 9, 10
+AIN1, AIN2, SCAN_LED, HOME, ENC_A, ENC_B = 1, 2, 3, 8, 9, 10
 PWM_PERIOD_NS = 50_000  # 20 kHz
 
 
@@ -104,19 +104,22 @@ class MotorOutput:
         self.chip_path = chip_path
         self.pwm = SysfsPWM(pwm_dir)
         self.resources = ExitStack()
-        self.stby = None
+        self.pwm_prepared = False
 
     def __enter__(self):
         g = _gpiod()
         try:
             chip = g.Chip(self.chip_path)
             self.resources.callback(chip.close)
-            # STBY first, safe/low before any PWM or direction action.
-            for name, offset in (("stby", STBY), ("ain1", AIN1), ("ain2", AIN2)):
+            # STBY is physically tied high. Pin 15 is HOME, never an output.
+            # Request both direction inputs low before enabling PWM.
+            for name, offset in (("ain1", AIN1), ("ain2", AIN2)):
                 line = chip.get_line(offset)
                 line.request(consumer="lidar3d-motor", type=g.LINE_REQ_DIR_OUT, default_vals=[0])
                 self.resources.callback(line.release)
                 setattr(self, name, line)
+            # Allow stop() to attempt shutdown even on partial prepare failure.
+            self.pwm_prepared = True
             self.pwm.prepare()
             return self
         except BaseException:
@@ -134,16 +137,16 @@ class MotorOutput:
         self.ain2.set_value(int(direction == "reverse"))
         self.pwm.duty(duty)
         self.pwm.enable(True)
-        self.stby.set_value(1)  # Enable driver last.
+        # PWM enabled last; no software control of STBY.
 
     def stop(self):
         errors = []
         actions = []
-        if self.stby is not None:
-            actions.extend([lambda: self.stby.set_value(0), lambda: self.pwm.enable(False), lambda: self.pwm.duty(0)])
         for name in ("ain1", "ain2"):
             if hasattr(self, name):
                 actions.append(lambda name=name: getattr(self, name).set_value(0))
+        if self.pwm_prepared:
+            actions.extend([lambda: self.pwm.duty(0), lambda: self.pwm.enable(False)])
         for action in actions:
             try:
                 action()
@@ -182,3 +185,59 @@ def bounded_jog(motor, encoder, direction: str, duty: float, seconds: float):
         return encoder.decoder.count - initial
     finally:
         motor.stop()
+
+
+class HomeInput:
+    """Active-low dry contact on J2.15; external 10k pull-up required."""
+    def __init__(self, chip_path):
+        self.chip_path = chip_path
+        self.resources = ExitStack()
+
+    def __enter__(self):
+        g = _gpiod()
+        try:
+            chip = g.Chip(self.chip_path)
+            self.resources.callback(chip.close)
+            self.line = chip.get_line(HOME)
+            self.line.request(consumer="lidar3d-home", type=g.LINE_REQ_DIR_IN)
+            self.resources.callback(self.line.release)
+            return self
+        except BaseException:
+            self.resources.close()
+            raise
+
+    def active(self):
+        return self.line.get_value() == 0
+
+    def __exit__(self, *_):
+        self.resources.close()
+
+
+class ScanIndicator:
+    """Active-high scan LED on J2.12; defaults low and clears on exit."""
+    def __init__(self, chip_path):
+        self.chip_path = chip_path
+        self.resources = ExitStack()
+
+    def __enter__(self):
+        g = _gpiod()
+        try:
+            chip = g.Chip(self.chip_path)
+            self.resources.callback(chip.close)
+            self.line = chip.get_line(SCAN_LED)
+            self.line.request(consumer="lidar3d-scan-led", type=g.LINE_REQ_DIR_OUT,
+                              default_vals=[0])
+            self.resources.callback(self.line.release)
+            return self
+        except BaseException:
+            self.resources.close()
+            raise
+
+    def set(self, active):
+        self.line.set_value(int(bool(active)))
+
+    def __exit__(self, *_):
+        try:
+            self.set(False)
+        finally:
+            self.resources.close()

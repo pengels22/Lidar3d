@@ -1,33 +1,47 @@
-# Commissioning gates
+# Rev A commissioning gates
 
-1. Install official ROCK 3C Debian Bookworm image, then run setup script.
-2. Check wiring and continuity with all supplies off; confirm standby pull-down.
-   Power SBC only, verify 3.3 V and ground. Motor supply remains disconnected.
-3. Run doctor: find LiDAR USB path (/dev/serial/by-id), inspect bank 3 chip line
-   mapping and PWM controllers. Pin 7 requires board-specific PWM14_M0 pinmux /
-   device-tree overlay; confirm it via rsetup and kernel diagnostics. Do not
-   assume pwmchip index from PWM14. Export the verified channel explicitly.
-   Official Linux PWM interface: https://docs.kernel.org/driver-api/pwm.html
-4. Connect LiDAR USB and separate motor power. Run lidar-test. Confirm distance
-   on a known target, scan direction, noise and repeatability.
-5. Power encoder only (disconnect motor supply) and run encoder-test; rotate
-   manually to verify phase, direction, count and invalid transitions.
-6. Before powered jog, secure mechanical assembly, keep travel clear, verify
-   driver standby low at boot and have physical stop/power disconnect at hand.
-   Confirm actual motor currents within driver/supply ratings.
-7. Run short explicitly armed jog at low duty, stop if no motion, wrong
-   direction, invalid transitions or unusual heating. Never use continuous
-   motion before homing and mechanical end-stop protection exist.
-8. Measure counts/output revolution, direction and worm-drive backlash; add
-   home sensor and travel limits. Measure actual angular positions, axis
-   geometry, emitter offset and repeatability. Calibrate before 3D scan.
+No code in this repository has been tested on the physical Rev A scanner.
+Do not connect motor power during initial setup. Continuous motion,
+remote unattended scans and automated homing are not enabled.
 
-Linux is not hard real-time; verify edge capture at expected speed, especially
-when USB scanning. Process crash / kernel hang can leave GPIO/PWM states
-uncontrolled; pull-down is not a hard emergency stop. Add physical stop or
-hardware watchdog before unattended use. No GPIO direction or PWM is changed by
-setup or doctor. Jog code cannot guarantee safety if hardware fails.
+1. Confirm battery pack model, full charge voltage, independent undervoltage
+   protection, appropriate fuses and DC switches. Validate regulated 5 V
+   and startup current independently, then Pi 3.3 V. Test power cutoff.
+2. Verify continuity and orientation of header and motor connector. STBY
+   is tied to 3.3 V, not pin 15. SW2 motor power disconnected; confirm
+   PWMA/AIN1/AIN2 idle with pull-downs throughout boot and shutdown.
+3. Install official Debian Bookworm ROCK 3C image; run setup and doctor.
+   Identify actual GPIO bank-3 chip and PWM14_M0 pinmux/overlay and exported
+   channel. Never assume gpiochip/pwmchip numbering. Enable I2C3 on pins 3/5
+   and confirm actual Linux bus number with i2cdetect -l.
+4. Confirm ADC isolation through all supply sequences before connecting A0/A1.
+   Run power-test --commissioned on verified bus; compare both voltages
+   against a DMM. Record calibration, permissible battery range and warning
+   thresholds for actual pack. Hardware protection independent of software.
+5. Test home contact with motor disconnected, using home-test. Verify
+   active-low contact and repeatability; home-test is raw, not auto-homing.
+   Test scan LED with led-test; power LED uses switched 5 V independent of OS.
+6. Connect LiDAR USB plus dedicated motor supply; run lidar-test with verified
+   serial path. Compare against known distances and scan direction.
+7. Test encoder with power to encoder only. Verify direction/phase, counts
+   and invalid transitions; manually determine counts per output revolution.
+8. Secure mechanics, verify physical motor disconnect and clear travel.
+   Confirm mechanical continuous-rotation support and actual motor current.
+   Supervised armed jog only, max 1 s / 25% duty; stop for wrong direction,
+   loss of encoder, invalid transitions or heating.
+9. Test slip ring continuity/current ratings, combined USB hub/camera/LiDAR
+   for 10–15 minutes with both motors; measure head voltage and USB errors.
+10. Calibrate physical home index, gear ratio, backlash, sensor origin,
+    camera lens/extrinsics, mounting axis and timestamp errors. Align to
+    known targets. Verify reliable 1 RPM regulation before full scans.
+11. Validate watchdog/stop behavior, battery warning and graceful shutdown,
+    Wi-Fi loss/recovery, bounded disk buffering and Mac data integrity before
+    unattended operation. Do not operate remotely until these gates pass.
 
-The scanner's geometry module assumes the native XY scan plane rotates about
-+Y through the LiDAR origin; actual mounting offset/sign are TBD. No automated
-multi-axis sequence is enabled yet.
+Linux is not hard real-time. With hardwired STBY, a crashed process or kernel
+may leave PWM/direction active. A software stop and pull-downs are not an
+emergency stop; an independent motor disconnect/watchdog is required for
+unattended use. Setup and doctor do not change motor GPIO or PWM states.
+
+Geometry code is provisional: native XY scan plane rotates about +Y through
+LiDAR origin. Actual mounting offsets/sign and timing remain uncalibrated.

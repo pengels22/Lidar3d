@@ -2,7 +2,7 @@
 set -euo pipefail
 # Installs dependencies only; does not enable PWM, services, or movement.
 sudo apt-get update
-sudo apt-get install -y python3 python3-venv python3-pip python3-libgpiod gpiod usbutils
+sudo apt-get install -y python3 python3-venv python3-pip python3-libgpiod gpiod usbutils python3-smbus i2c-tools
 cd "$(dirname "$0")/.."
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install -e .

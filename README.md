@@ -4,9 +4,12 @@ Two-axis stationary 3D scanner using salvaged Tank/ROV hardware:
 Radxa ROCK 3C v1.4, USB TG30/4ROS LiDAR (native scan/X axis), 5 V encoder-equipped
 worm drive (tilt/Y axis), TB6612FNG motor driver.
 
-**Status: initial bring-up scaffold. No hardware tests run against this code.**
-No automatic homing, positioning, or continuous scan motion until calibration
-and limit sensors are commissioned. Start with motor supply disconnected.
+**Status: Rev A design-build baseline (0.2.0). Hardware not commissioned.**
+[Electrical schematic](docs/LiDAR3D_Electrical_Schematic_RevA.pdf) | [Design and roadmap](docs/design.md) | [Wiring](docs/wiring.md).
+Battery-powered continuous rotating head with slip ring, USB hub and webcam;
+Pi hosts acquisition and dedicated Wi-Fi, Mac handles mapping (planned).
+No automatic homing, positioning or continuous scan motion yet. Start with
+motor supply disconnected.
 
 ## Quick start
 On the official Debian Bookworm ROCK 3C image:
@@ -46,12 +49,26 @@ Replace N and M with the verified, exported PWM14_M0 controller/channel. The
 example is deliberately not directly runnable until the mapping is provided.
 Jog stops after at most 1 second (software bound); duty is capped at 25%.
 No-motion and invalid-transition checks stop the driver, and normal exit
-disables STBY and PWM. User must have a physical means to remove motor power.
+sets direction low, duty zero and disables PWM. STBY is hardwired to 3.3 V;
+pin 15 is now HOME. User must have a physical means to remove motor power.
+
+## Rev A diagnostics (after verifying wiring)
+
+```bash
+sudo .venv/bin/python -m lidar3d.cli home-test --chip /dev/gpiochip3
+sudo .venv/bin/python -m lidar3d.cli led-test --chip /dev/gpiochip3
+# Substitute the actual enabled I2C bus, after validating ADC protection.
+sudo .venv/bin/python -m lidar3d.cli power-test --bus N --commissioned
+```
+Home-test reads active-low input; LED test runs for at most 5 seconds. Power
+readings use nominal divider ratios and need DMM calibration. No cutoff or
+state-of-charge is inferred.
 
 ## Layout
 - `lidar3d/lidar.py`: serial protocol and isolated revolution capture.
 - `lidar3d/encoder.py`: pure quadrature decoder.
-- `lidar3d/hardware.py`: Linux GPIO and hardware-PWM adapters; bounded jog.
+- `lidar3d/hardware.py`: Linux GPIO, hardware PWM, home and scan LED; bounded jog.
+- `lidar3d/power.py`: ADS1115 voltage diagnostic adapter.
 - `lidar3d/geometry.py`: provisional calibrated-coordinate math.
 - `lidar3d/cli.py`: read-only diagnostics and supervised bring-up commands.
 - `config/hardware.toml`: wiring reference (not auto-loaded).
@@ -59,8 +76,8 @@ disables STBY and PWM. User must have a physical means to remove motor power.
 - `tests/`: hardware-free regression tests.
 - `scripts/`: dependency setup.
 
-Next: hardware verification, udev alias, PWM overlay, home/limit switches,
-calibration, scan orchestration/point-cloud export, dashboard. No production
-service or unattended operation is provided at this stage.
+Next: hardware verification, udev alias, PWM/I2C overlays, home and encoder
+calibration, then lightweight streaming service and Mac mapping application.
+No production service or unattended operation is provided at this stage.
 
 Run tests: `python3 -m unittest discover -s tests -v`.
