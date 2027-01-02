@@ -82,3 +82,25 @@ calibration, then lightweight streaming service and Mac mapping application.
 No production service or unattended operation is provided at this stage.
 
 Run tests: `python3 -m unittest discover -s tests -v`.
+
+## Home and calibrate the head
+
+Use the verified GPIO chip and exported PWM channel on the Pi. Replace the
+example paths with the actual paths from `doctor` and pinmux setup.
+
+```bash
+sudo .venv/bin/python -m lidar3d.cli home --chip /dev/gpiochip3 \
+  --pwm-dir /sys/class/pwm/pwmchipN/pwmM --direction forward \
+  --seek-duty 20 --approach-duty 10
+sudo .venv/bin/python -m lidar3d.cli calibrate-rotation --chip /dev/gpiochip3 \
+  --pwm-dir /sys/class/pwm/pwmchipN/pwmM --direction forward --duty 20
+```
+
+Home seeks the switch, reverses until it releases, backs off briefly, then
+approaches slowly and reports the encoder count at zero. If already active,
+it starts with backoff. Calibration homes, measures the next home activation
+after release, prints elapsed time, RPM and counts per revolution, then
+homes again. Adjust `--timeout` (seconds) and `--backoff-seconds` for the
+mechanism. Switch polling and Linux scheduling limit reference precision.
+The command reports measurements; it does not persist calibration or regulate
+speed yet. Confirm direction and switch placement on the real assembly.

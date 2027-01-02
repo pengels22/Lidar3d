@@ -71,3 +71,12 @@ values cannot imply OK. Clear the indicator once valid readings are healthy.
 This indicator reports status and does not itself command motor shutdown.
 The status evaluator is in `lidar3d/status.py`. LiDAR error decoding and live
 UI/telemetry integration remain to be implemented against the actual device.
+
+## Homing and rotation calibration
+
+`lidar3d/homing.py` implements real HOME input and encoder-based homing.
+Seek, release and back off, approach slowly, then record the activation count
+as the zero reference. Calibration measures elapsed time and encoder delta
+between home and the next activation after release. CLI commands are
+`home` and `calibrate-rotation`. Results are printed for now. Continuous
+speed regulation and persistent calibration are still to be integrated.

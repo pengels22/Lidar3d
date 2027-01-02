@@ -9,6 +9,7 @@ from . import __version__
 from .lidar import PORT, capture
 from .hardware import EncoderInput, MotorOutput, HomeInput, ScanIndicator, bounded_jog
 from .power import ADS1115
+from .homing import home_head, measure_revolution
 
 
 def doctor():
@@ -55,6 +56,17 @@ def main(argv=None):
     motor_test.add_argument("--direction", choices=("forward", "reverse"), required=True)
     motor_test.add_argument("--duty", type=float, default=15)
     motor_test.add_argument("--seconds", type=float, default=0.25)
+    for name in ("home", "calibrate-rotation"):
+        command = sub.add_parser(name, help="home head" if name == "home" else "measure home-to-home rotation")
+        command.add_argument("--chip", required=True)
+        command.add_argument("--pwm-dir", type=Path, required=True)
+        command.add_argument("--direction", choices=("forward", "reverse"), default="forward")
+        command.add_argument("--seek-duty", type=float, default=20)
+        command.add_argument("--approach-duty", type=float, default=10)
+        command.add_argument("--timeout", type=float, default=180)
+        command.add_argument("--backoff-seconds", type=float, default=0.1)
+        if name == "calibrate-rotation":
+            command.add_argument("--duty", type=float, default=20)
     args = p.parse_args(argv)
     if args.action == "doctor":
         doctor()
@@ -110,6 +122,16 @@ def main(argv=None):
                     time.sleep(1)
         finally:
             bus.close()
+    elif args.action in ("home", "calibrate-rotation"):
+        with EncoderInput(args.chip) as encoder, HomeInput(args.chip) as home, MotorOutput(args.chip, args.pwm_dir) as motor:
+            home_head(motor, encoder, home, args.direction, args.seek_duty,
+                      args.approach_duty, args.timeout, args.backoff_seconds)
+            if args.action == "calibrate-rotation":
+                # Re-home after the measuring turn to restore the precision reference.
+                result = measure_revolution(motor, encoder, home, args.direction, args.duty, args.timeout)
+                print(f"Counts per head revolution: {abs(result.counts)}")
+                home_head(motor, encoder, home, args.direction, args.seek_duty,
+                          args.approach_duty, args.timeout, args.backoff_seconds)
     elif args.action in ("jog", "motor-test"):
         if not math.isfinite(args.seconds) or args.seconds <= 0 or not 0 < args.duty <= 100:
             p.error("duration must be positive and finite; duty must be >0–100%")
