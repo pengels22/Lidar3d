@@ -67,7 +67,7 @@ class CoreTests(unittest.TestCase):
     def test_jog_bounds(self):
         m,e=Mock(),Mock()
         with self.assertRaises(ValueError):
-            bounded_jog(m,e,"forward",26,1)
+            bounded_jog(m,e,"forward",101,1)
         m.start.assert_not_called()
 
     def test_jog_shutdown_on_exception(self):
@@ -79,9 +79,9 @@ class CoreTests(unittest.TestCase):
             bounded_jog(m,e,"forward",15,0.25)
         m.stop.assert_called_once()
 
-    def test_jog_requires_arm(self):
+    def test_motor_test_invalid_duty(self):
         with self.assertRaises(SystemExit):
-            main(["jog","--chip","/dev/unused","--pwm-dir","/unused","--direction","forward"])
+            main(["motor-test","--chip","/dev/unused","--pwm-dir","/unused","--direction","forward","--duty","101"])
 
 
 if __name__ == "__main__":

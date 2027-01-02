@@ -1,4 +1,4 @@
-# Rev A wiring reference; runtime chip/PWM/I2C mapping requires commissioning.
+# Rev A wiring reference; runtime chip/PWM/I2C mapping must match actual interfaces.
 [board]
 model = "Radxa ROCK 3C V1.4"
 logic_voltage = 3.3
@@ -34,7 +34,6 @@ encoder_b = 10
 [driver]
 stby = "hardwired_3v3"
 boot_pulldown_ohms = 10000
-motor_disconnect_required = true
 
 [home]
 active_low = true

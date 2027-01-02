@@ -27,12 +27,12 @@ Physical header numbers (component-side view; confirm marked pin 1):
 **STBY is hardwired to 3.3 V. Never drive pin 15 as an output.** Physical
 pin 5 is SCL, not ground. Use pin 6 for the power LED negative.
 
-Motor driver: VM = regulated 5 V via motor disconnect SW2; AO1 and AO2 =
+Motor driver: VM = regulated 5 V via SW2 if fitted as drawn; AO1 and AO2 =
 connector pins 1 and 6. All grounds common. Tie BIN1/BIN2/PWMB low; BO1/BO2
 unconnected. Add 10 kΩ pull-downs to PWMA/AIN1/AIN2 and verify idle on boot.
 Local VM and VCC decoupling each 10 µF + 100 nF as appropriate to module.
 With STBY always high, software stop sets both directions low, PWM duty zero
-and disables PWM. This is not a hardware disable or emergency stop.
+and disables PWM. This is ordinary motor control; no E-stop subsystem is in scope.
 
 Encoder pin 2 supply, pin 5 ground, pins 3/4 signal; solder-side view top row
 6/5/4, bottom row 1/2/3. At 3.2 V tested: R1 = 130 Ω, R2 = 1.680 kΩ,
@@ -69,4 +69,4 @@ Do not tie USB VBUS to external 5 V; verify hub isolation/no backfeed.
 Check head rail voltage and slip-ring current/inrush. 470 µF + 100 nF near
 head power split proposed; verify regulator startup/inrush behavior.
 
-Refer to the schematic and [commissioning gates](commissioning.md).
+Refer to the schematic and [physical hardware test checklist](commissioning.md).

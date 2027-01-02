@@ -6,6 +6,7 @@ selected by the operator after inspection. Not yet validated on the SBC.
 from contextlib import ExitStack
 from pathlib import Path
 import select
+import math
 import time
 from .encoder import Quadrature
 
@@ -91,8 +92,8 @@ class SysfsPWM:
         self.write("period", PWM_PERIOD_NS)
 
     def duty(self, percent: float):
-        if not 0 <= percent <= 25:
-            raise ValueError("bring-up PWM limit is 25%")
+        if not 0 <= percent <= 100:
+            raise ValueError("PWM duty must be 0–100%")
         self.write("duty_cycle", round(PWM_PERIOD_NS * percent / 100))
 
     def enable(self, active):
@@ -130,7 +131,7 @@ class MotorOutput:
             raise
 
     def start(self, direction: str, duty: float):
-        if direction not in ("forward", "reverse") or not 0 < duty <= 25:
+        if direction not in ("forward", "reverse") or not 0 < duty <= 100:
             raise ValueError("invalid direction or duty")
         self.stop()
         self.ain1.set_value(int(direction == "forward"))
@@ -163,9 +164,9 @@ class MotorOutput:
 
 
 def bounded_jog(motor, encoder, direction: str, duty: float, seconds: float):
-    """No long motion, no auto-home, and stop on absent/invalid encoder edges."""
-    if not 0 < seconds <= 1 or not 0 < duty <= 25:
-        raise ValueError("jog limited to 1 s and 25% duty")
+    """Timed encoder-feedback jog; report absent/invalid feedback explicitly."""
+    if not math.isfinite(seconds) or seconds <= 0 or not 0 < duty <= 100:
+        raise ValueError("jog requires positive finite duration and duty >0–100%")
     start = time.monotonic()
     last_move = start
     prior = encoder.decoder.count

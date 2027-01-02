@@ -1,8 +1,7 @@
-# Rev A commissioning gates
+# Rev A physical hardware test checklist
 
 No code in this repository has been tested on the physical Rev A scanner.
-Do not connect motor power during initial setup. Continuous motion,
-remote unattended scans and automated homing are not enabled.
+This is a troubleshooting and calibration checklist, not permission gates. No commissioning or arming flags are required. Remote scanning and automatic homing are not yet implemented.
 
 1. Confirm battery pack model, full charge voltage, independent undervoltage
    protection, appropriate fuses and DC switches. Validate regulated 5 V
@@ -15,7 +14,7 @@ remote unattended scans and automated homing are not enabled.
    channel. Never assume gpiochip/pwmchip numbering. Enable I2C3 on pins 3/5
    and confirm actual Linux bus number with i2cdetect -l.
 4. Confirm ADC isolation through all supply sequences before connecting A0/A1.
-   Run power-test --commissioned on verified bus; compare both voltages
+   Run power-test on verified bus; compare both voltages
    against a DMM. Record calibration, permissible battery range and warning
    thresholds for actual pack. Hardware protection independent of software.
 5. Test home contact with motor disconnected, using home-test. Verify
@@ -25,23 +24,23 @@ remote unattended scans and automated homing are not enabled.
    serial path. Compare against known distances and scan direction.
 7. Test encoder with power to encoder only. Verify direction/phase, counts
    and invalid transitions; manually determine counts per output revolution.
-8. Secure mechanics, verify physical motor disconnect and clear travel.
+8. Secure mechanics and confirm clear travel.
    Confirm mechanical continuous-rotation support and actual motor current.
-   Supervised armed jog only, max 1 s / 25% duty; stop for wrong direction,
-   loss of encoder, invalid transitions or heating.
+   Use motor-test to isolate motor wiring without encoder dependency, then jog for
+   feedback testing. Both use requested duty/duration; encoder faults are explicit.
 9. Test slip ring continuity/current ratings, combined USB hub/camera/LiDAR
    for 10–15 minutes with both motors; measure head voltage and USB errors.
 10. Calibrate physical home index, gear ratio, backlash, sensor origin,
     camera lens/extrinsics, mounting axis and timestamp errors. Align to
     known targets. Verify reliable 1 RPM regulation before full scans.
-11. Validate watchdog/stop behavior, battery warning and graceful shutdown,
-    Wi-Fi loss/recovery, bounded disk buffering and Mac data integrity before
-    unattended operation. Do not operate remotely until these gates pass.
+11. Validate normal stop behavior, battery warning and graceful shutdown,
+    Wi-Fi loss/recovery, bounded disk buffering and Mac data integrity.
 
-Linux is not hard real-time. With hardwired STBY, a crashed process or kernel
-may leave PWM/direction active. A software stop and pull-downs are not an
-emergency stop; an independent motor disconnect/watchdog is required for
-unattended use. Setup and doctor do not change motor GPIO or PWM states.
+Linux is not hard real-time. With hardwired STBY, a process or kernel failure
+can leave physical outputs active. Normal stop sets direction low, PWM duty
+zero and disables PWM. This is a normal control function, not an E-stop.
+The master power switch remains ordinary power control. No E-stop subsystem
+or simulated hardware is in scope. See [AGENTS.md](../AGENTS.md).
 
 Geometry code is provisional: native XY scan plane rotates about +Y through
 LiDAR origin. Actual mounting offsets/sign and timing remain uncalibrated.

@@ -15,8 +15,7 @@
   channels. Common monotonic timebase on Pi with documented sensor latency.
   Bounded disk spool; Mac acknowledges complete verified data before deletion.
   Loss of Wi-Fi should not lose captured data. Preview may be lower-rate
-  than acquisition. A local safety watchdog is required before unattended
-  movement; abort and retry semantics must be explicit.
+  than acquisition. Ordinary stop, cancel, fault reporting and retry semantics must be explicit. No E-stop subsystem or simulated runtime backend.
 - Mac owns project files, calibration, point cloud generation, camera
   registration/panoramas, room registration, floor plans, export.
 - No protocol, access point deployment, remote scan service or Mac app
@@ -53,12 +52,11 @@
 
 ## Implementation order
 
-1. Revision A hardware, local read-only/explicit diagnostic tests (current).
+1. Revision A hardware and direct real-device diagnostics (current).
 2. Motor commissioning, home, absolute angle and timing calibration.
 3. Headless scanner service, AP networking, data streams and recovery.
 4. Mac acquisition, projects and station placement workflow.
 5. Room geometry, camera registration and scan quality checks.
 6. Doorway-linked floor plan generation and dimensional export.
 
-Hardware schematic and wiring guide govern this baseline. Rev A does not
-imply hardware acceptance or production release.
+Hardware schematic and wiring guide govern electrical details. [AGENTS.md](../AGENTS.md) governs the hardware-first implementation. Rev A does not imply physical validation.

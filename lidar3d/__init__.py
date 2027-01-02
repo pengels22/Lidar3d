@@ -1,2 +1,2 @@
-"""LiDAR3D: bring-up and calibration, not a commissioned scanner."""
-__version__ = "0.2.0"
+"""LiDAR3D: hardware-first scanner development."""
+__version__ = "0.2.1"

@@ -1,6 +1,6 @@
 """ADS1115 Rev A diagnostics. No battery cutoff or charge estimate inferred.
 
-Only use after the input isolation and supply sequencing are commissioned.
+ADC input voltage and supply sequencing must meet physical device ratings.
 The bus is supplied explicitly; no I2C bus number is assumed.
 """
 import time

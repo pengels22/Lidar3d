@@ -1,6 +1,7 @@
-"""Read-only diagnostics and explicit low-duty jog commissioning."""
+"""Real-hardware diagnostics and direct motor control."""
 import argparse
 import csv
+import math
 from pathlib import Path
 import subprocess
 import time
@@ -39,17 +40,21 @@ def main(argv=None):
     led = sub.add_parser("led-test", help="illuminate scanning LED only")
     led.add_argument("--chip", required=True)
     led.add_argument("--seconds", type=float, default=1)
-    adc = sub.add_parser("power-test", help="read commissioned ADS1115 (no motor motion)")
+    adc = sub.add_parser("power-test", help="read the actual ADS1115 (no motor motion)")
     adc.add_argument("--bus", type=int, required=True, help="verified Linux I2C bus number")
     adc.add_argument("--samples", type=int, default=5)
-    adc.add_argument("--commissioned", action="store_true", help="confirm ADC input protection and power sequencing")
-    jog = sub.add_parser("jog", help="operator-supervised bounded motor jog")
+    jog = sub.add_parser("jog", help="timed motor jog with real encoder feedback")
     jog.add_argument("--chip", required=True)
     jog.add_argument("--pwm-dir", type=Path, required=True)
     jog.add_argument("--direction", choices=("forward", "reverse"), required=True)
     jog.add_argument("--duty", type=float, default=15)
     jog.add_argument("--seconds", type=float, default=0.25)
-    jog.add_argument("--arm", action="store_true", help="explicitly enable physical movement")
+    motor_test = sub.add_parser("motor-test", help="direct timed motor output without encoder dependency")
+    motor_test.add_argument("--chip", required=True)
+    motor_test.add_argument("--pwm-dir", type=Path, required=True)
+    motor_test.add_argument("--direction", choices=("forward", "reverse"), required=True)
+    motor_test.add_argument("--duty", type=float, default=15)
+    motor_test.add_argument("--seconds", type=float, default=0.25)
     args = p.parse_args(argv)
     if args.action == "doctor":
         doctor()
@@ -63,8 +68,8 @@ def main(argv=None):
                 for i, rotation in enumerate(scans):
                     writer.writerows((i, point.angle_deg, point.distance_mm, point.received_monotonic) for point in rotation)
     elif args.action == "encoder-test":
-        if not 0 < args.seconds <= 60:
-            p.error("encoder-test seconds must be 0–60")
+        if not math.isfinite(args.seconds) or args.seconds <= 0:
+            p.error("encoder-test seconds must be positive and finite")
         with EncoderInput(args.chip) as encoder:
             end = time.monotonic() + args.seconds
             while time.monotonic() < end:
@@ -74,8 +79,8 @@ def main(argv=None):
                     print("count", encoder.decoder.count, "invalid", encoder.decoder.invalid)
             print(encoder.decoder)
     elif args.action == "home-test":
-        if not 0 < args.seconds <= 60:
-            p.error("home-test seconds must be 0-60")
+        if not math.isfinite(args.seconds) or args.seconds <= 0:
+            p.error("home-test seconds must be positive and finite")
         with HomeInput(args.chip) as sensor:
             end = time.monotonic() + args.seconds
             prior = None
@@ -86,16 +91,14 @@ def main(argv=None):
                     prior = active
                 time.sleep(0.02)
     elif args.action == "led-test":
-        if not 0 < args.seconds <= 5:
-            p.error("LED test limited to 5 seconds")
+        if not math.isfinite(args.seconds) or args.seconds <= 0:
+            p.error("LED test seconds must be positive and finite")
         with ScanIndicator(args.chip) as led:
             led.set(True)
             time.sleep(args.seconds)
     elif args.action == "power-test":
-        if not args.commissioned:
-            p.error("confirm input isolation and power sequencing with --commissioned")
-        if args.bus < 0 or not 1 <= args.samples <= 60:
-            p.error("provide a verified I2C bus and 1-60 samples")
+        if args.bus < 0 or args.samples < 1:
+            p.error("provide a valid I2C bus and a positive sample count")
         from smbus import SMBus
         bus = SMBus(args.bus)
         try:
@@ -107,13 +110,20 @@ def main(argv=None):
                     time.sleep(1)
         finally:
             bus.close()
-    elif args.action == "jog":
-        if not args.arm:
-            p.error("no physical movement without --arm")
-        if not 0 < args.seconds <= 1 or not 0 < args.duty <= 25:
-            p.error("bring-up limit: 1 second, 25% duty")
-        with EncoderInput(args.chip) as encoder, MotorOutput(args.chip, args.pwm_dir) as motor:
-            print("jog delta counts:", bounded_jog(motor, encoder, args.direction, args.duty, args.seconds))
+    elif args.action in ("jog", "motor-test"):
+        if not math.isfinite(args.seconds) or args.seconds <= 0 or not 0 < args.duty <= 100:
+            p.error("duration must be positive and finite; duty must be >0–100%")
+        print(f"REAL motor output: GPIO={args.chip} PWM={args.pwm_dir} "
+              f"direction={args.direction} duty={args.duty}% duration={args.seconds}s", flush=True)
+        if args.action == "jog":
+            with EncoderInput(args.chip) as encoder, MotorOutput(args.chip, args.pwm_dir) as motor:
+                print("jog delta counts:", bounded_jog(motor, encoder, args.direction, args.duty, args.seconds))
+        else:
+            with MotorOutput(args.chip, args.pwm_dir) as motor:
+                motor.start(args.direction, args.duty)
+                print("GPIO and PWM writes succeeded; physical motion not verified (encoder not used).", flush=True)
+                time.sleep(args.seconds)
+            print("Motor output test ended; normal stop completed.")
 
 
 if __name__ == "__main__":

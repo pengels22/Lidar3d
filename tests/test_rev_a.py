@@ -15,7 +15,8 @@ class RevATests(unittest.TestCase):
         g.Chip.return_value = chip
         with patch.object(hardware, "_gpiod", return_value=g), patch.object(hardware, "SysfsPWM", return_value=pwm):
             with hardware.MotorOutput("chip", Path("/unused")) as motor:
-                motor.start("forward", 15)
+                motor.start("forward", 80)
+                pwm.duty.assert_called_with(80)
                 motor.stop()
                 motor.ain1.set_value.assert_called_with(0)
                 motor.ain2.set_value.assert_called_with(0)
@@ -82,13 +83,21 @@ class RevATests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ADS1115(bus).channel_volts(0)
 
-    def test_power_test_requires_commissioning_ack(self):
+    def test_power_test_invalid_bus(self):
         with self.assertRaises(SystemExit):
-            main(["power-test","--bus","3"])
+            main(["power-test","--bus","-1"])
+
+    def test_direct_motor_test_does_not_open_encoder(self):
+        with patch("lidar3d.cli.EncoderInput") as encoder, patch("lidar3d.cli.MotorOutput") as real_output, patch("lidar3d.cli.time.sleep") as sleep:
+            main(["motor-test","--chip","/dev/gpiochip3","--pwm-dir","/sys/class/pwm/example","--direction","forward","--duty","70","--seconds","2"])
+            encoder.assert_not_called()
+            real_output.return_value.__enter__.return_value.start.assert_called_once_with("forward", 70)
+            sleep.assert_called_once_with(2)
+            real_output.return_value.__exit__.assert_called_once()
 
     def test_led_test_bounds(self):
         with self.assertRaises(SystemExit):
-            main(["led-test","--chip","unused","--seconds","6"])
+            main(["led-test","--chip","unused","--seconds","nan"])
 
 
 if __name__ == "__main__":
